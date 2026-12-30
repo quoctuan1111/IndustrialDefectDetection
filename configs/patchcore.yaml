@@ -1,0 +1,19 @@
+model:
+  backbone: wide_resnet50_2
+  pre_trained: true
+  layers:
+    - layer2
+    - layer3
+  coreset_sampling_ratio: 0.1
+  num_neighbors: 9
+  precision: float32
+
+preprocessing:
+  input_size: [224, 224]
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+
+trainer:
+  accelerator: cuda
+  devices: 1
+  precision: "32-true"
