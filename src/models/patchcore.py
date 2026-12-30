@@ -34,8 +34,10 @@ def _is_number(value: object) -> bool:
 
 def _validate_config(config: object) -> dict[str, Any]:
     root = _require_mapping(config, "configuration")
-    if set(root) != {"model", "preprocessing", "trainer"}:
-        raise ValueError("Configuration must contain exactly model, preprocessing, and trainer sections")
+    if set(root) != {"model", "preprocessing", "trainer", "training"}:
+        raise ValueError(
+            "Configuration must contain exactly model, preprocessing, trainer, and training sections"
+        )
 
     model = _require_mapping(root["model"], "model")
     model_parameters = set(inspect.signature(Patchcore).parameters) - _COMPONENT_PARAMETERS
@@ -114,6 +116,16 @@ def _validate_config(config: object) -> dict[str, Any]:
             raise ValueError("'trainer.precision' must not be empty")
     elif not isinstance(trainer_precision, int) or isinstance(trainer_precision, bool):
         raise ValueError("'trainer.precision' must be a non-empty string or integer")
+
+    training = _require_mapping(root["training"], "training")
+    if set(training) != {"batch_size", "max_epochs", "seed"}:
+        raise ValueError("'training' must define exactly batch_size, max_epochs, and seed")
+    for name in ("batch_size", "max_epochs"):
+        value = training[name]
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise ValueError(f"'training.{name}' must be a positive integer")
+    if not isinstance(training["seed"], int) or isinstance(training["seed"], bool):
+        raise ValueError("'training.seed' must be an integer")
 
     return dict(root)
 

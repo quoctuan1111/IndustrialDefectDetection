@@ -43,6 +43,11 @@ def test_loads_baseline_configuration() -> None:
         "devices": 1,
         "precision": "32-true",
     }
+    assert config["training"] == {
+        "batch_size": 16,
+        "max_epochs": 1,
+        "seed": 42,
+    }
 
 
 def test_rejects_geometric_preprocessing_configuration(tmp_path: Path) -> None:
