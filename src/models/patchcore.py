@@ -137,18 +137,28 @@ def load_patchcore_config(config_path: str | Path | None = None) -> dict[str, An
         return _validate_config(yaml.safe_load(config_file))
 
 
-def build_patchcore(config_path: str | Path | None = None) -> Patchcore:
+def build_patchcore(
+    config_path: str | Path | None = None,
+    *,
+    pre_trained: bool | None = None,
+) -> Patchcore:
     """Construct PatchCore with normalization-only Anomalib preprocessing.
 
     The image dimensions and geometric preprocessing remain the responsibility
     of WS3. Device placement and Trainer setup are intentionally left to callers.
+    ``pre_trained`` can override the config for offline checkpoint restoration.
     """
     config = load_patchcore_config(config_path)
     preprocessing = config["preprocessing"]
+    model_config = dict(config["model"])
+    if pre_trained is not None:
+        if not isinstance(pre_trained, bool):
+            raise ValueError("'pre_trained' override must be a boolean or None")
+        model_config["pre_trained"] = pre_trained
     pre_processor = PreProcessor(
         transform=Normalize(
             mean=preprocessing["mean"],
             std=preprocessing["std"],
         ),
     )
-    return Patchcore(**config["model"], pre_processor=pre_processor)
+    return Patchcore(**model_config, pre_processor=pre_processor)

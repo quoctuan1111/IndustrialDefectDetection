@@ -15,6 +15,7 @@ from src.data.anomalib_adapter import adapt_train_dataloader
 from src.data.dataloader import create_train_dataloader
 from src.data.dataset import MVTecTrainDataset
 from src.data.validation import EXPECTED_TRAIN_COUNT
+from src.models.checkpoint import save_patchcore_checkpoint
 from src.models.patchcore import build_patchcore, load_patchcore_config
 
 
@@ -47,11 +48,13 @@ def _verify_memory_bank_ready(model: Patchcore) -> tuple[int, int]:
 def train_patchcore(
     dataset_root: str | Path = Path("data") / "bottle",
     config_path: str | Path | None = None,
+    artifact_dir: str | Path | None = None,
 ) -> TrainingResult:
     """Fit PatchCore's memory bank from the normal-only WS3 training set.
 
     This runner requires CUDA and intentionally does not create validation or
-    test loaders, save checkpoints, or fall back to CPU.
+    test loaders, or fall back to CPU. When ``artifact_dir`` is supplied, save
+    the fitted model as an inference-only artifact after training completes.
     """
     config = load_patchcore_config(config_path)
     if not torch.cuda.is_available():
@@ -92,8 +95,22 @@ def train_patchcore(
     engine.fit(model=model, train_dataloaders=train_dataloader)
 
     memory_bank_shape = _verify_memory_bank_ready(model)
-    return TrainingResult(
+    result = TrainingResult(
         training_images=len(dataset),
         memory_bank_shape=memory_bank_shape,
         seed=seed,
     )
+    if artifact_dir is not None:
+        save_patchcore_checkpoint(
+            model,
+            artifact_dir,
+            config_path=config_path,
+            training_metadata={
+                "training_images": result.training_images,
+                "memory_bank_shape": list(result.memory_bank_shape),
+                "seed": result.seed,
+                "batch_size": training_config["batch_size"],
+                "max_epochs": training_config["max_epochs"],
+            },
+        )
+    return result

@@ -131,7 +131,6 @@ def test_constructs_real_backbone_without_pretrained_weight_download(tmp_path: P
     import timm
 
     config = deepcopy(patchcore_config.load_patchcore_config())
-    config["model"]["pre_trained"] = False
     config_path = _write_config(tmp_path / "patchcore-no-weights.yaml", config)
     original_create_model = timm.create_model
     pretrained_arguments: list[bool] = []
@@ -143,9 +142,10 @@ def test_constructs_real_backbone_without_pretrained_weight_download(tmp_path: P
         return original_create_model(*args, **kwargs)
 
     monkeypatch.setattr(timm, "create_model", create_without_download)
-    model = patchcore_config.build_patchcore(config_path)
+    model = patchcore_config.build_patchcore(config_path, pre_trained=False)
 
     assert isinstance(model, Patchcore)
+    assert patchcore_config.load_patchcore_config(config_path)["model"]["pre_trained"] is True
     assert model.model.backbone == "wide_resnet50_2"
     assert model.model.layers == ["layer2", "layer3"]
     assert model.model.num_neighbors == 9

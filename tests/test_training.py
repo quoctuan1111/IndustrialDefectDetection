@@ -173,3 +173,34 @@ def test_memory_bank_readiness_requires_fitted_nonempty_two_dimensional_bank() -
     model.model.memory_bank = torch.ones((7, 5))
     assert training._verify_memory_bank_ready(model) == (7, 5)
 
+
+def test_runner_saves_inference_artifact_only_when_requested(monkeypatch, tmp_path: Path) -> None:
+    events: list[str] = []
+    captured = _install_training_fakes(monkeypatch, events=events)
+    saved: dict[str, Any] = {}
+
+    def save_checkpoint(model, artifact_dir, *, config_path, training_metadata) -> Path:
+        events.append("save")
+        saved.update(
+            model=model,
+            artifact_dir=artifact_dir,
+            config_path=config_path,
+            training_metadata=training_metadata,
+        )
+        return Path(artifact_dir)
+
+    monkeypatch.setattr(training, "save_patchcore_checkpoint", save_checkpoint)
+    artifact_dir = tmp_path / "artifacts" / "patchcore"
+    result = training.train_patchcore(dataset_root=tmp_path, artifact_dir=artifact_dir)
+
+    assert events[-2:] == ["fit", "save"]
+    assert saved["model"] is captured["model"]
+    assert saved["artifact_dir"] == artifact_dir
+    assert saved["training_metadata"] == {
+        "training_images": result.training_images,
+        "memory_bank_shape": list(result.memory_bank_shape),
+        "seed": result.seed,
+        "batch_size": 16,
+        "max_epochs": 1,
+    }
+
